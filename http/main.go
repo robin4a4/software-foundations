@@ -5,6 +5,39 @@ import (
 	"syscall"
 )
 
+type Conn struct {
+	fd  int
+	buf []byte
+}
+
+func (conn *Conn) readIntoBuffer() (int, error) {
+	tmpBuf := make([]byte, 1024)
+	n, err := syscall.Read(conn.fd, tmpBuf)
+	if err != nil {
+		fmt.Printf("Error while reading the tmp buffer")
+		return 0, err
+	}
+
+	// append the n-th read bytes to the global buffer
+	if n > 0 {
+		conn.buf = append(conn.buf, tmpBuf[:n]...)
+	}
+
+	return n, nil
+}
+
+func (conn *Conn) readUntil(delim int) []byte {
+	tmpBuf := make([]byte, 0)
+	for i, v := range conn.buf {
+		if v != byte(delim) {
+			tmpBuf = append(tmpBuf, v)
+		} else {
+			return tmpBuf
+		}
+	}
+	return tmpBuf
+}
+
 func main() {
 	socketFileDescriptor, err := syscall.Socket(syscall.AF_INET, syscall.SOCK_STREAM, syscall.IPPROTO_TCP)
 	if err != nil {
@@ -46,16 +79,14 @@ func main() {
 
 		fmt.Printf("Connection accepted! socketFileDescriptor: %d\n", connectionFileDescriptor)
 
-		requestBuffer := make([]byte, 1024)
-		readNumberOfBytes, readErr := syscall.Read(connectionFileDescriptor, requestBuffer)
-
-		if readErr != nil {
-			fmt.Printf("Error while reading the incoming data")
-			syscall.Close(socketFileDescriptor)
-			return
+		connection := Conn{
+			fd:  connectionFileDescriptor,
+			buf: nil,
 		}
+		connection.readIntoBuffer()
 
-		fmt.Printf("Successfully read %v\n", readNumberOfBytes)
+		// After reading
+		fmt.Printf("Raw bytes received:\n%s\n", string(connection.buf))
 
 		responseBuffer := []byte("Hello !")
 
