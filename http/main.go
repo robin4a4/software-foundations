@@ -26,16 +26,30 @@ func (conn *Conn) readIntoBuffer() (int, error) {
 	return n, nil
 }
 
-func (conn *Conn) readUntil(delim int) []byte {
-	tmpBuf := make([]byte, 0)
-	for i, v := range conn.buf {
-		if v != byte(delim) {
-			tmpBuf = append(tmpBuf, v)
-		} else {
-			return tmpBuf
+func indexOf(arr []byte, el byte) int {
+	for i, v := range arr {
+		if v == el {
+			return i
 		}
 	}
-	return tmpBuf
+	return -1
+}
+
+func (conn *Conn) readUntil(delim byte) ([]byte, error) {
+
+	for {
+		index := indexOf(conn.buf, delim)
+		if index != -1 {
+			token := conn.buf[:index]
+			conn.buf = conn.buf[index+1:]
+			return token, nil
+		}
+
+		n, err := conn.readIntoBuffer()
+		if err != nil || n == 0 {
+			return nil, fmt.Errorf("EOF before delimiter")
+		}
+	}
 }
 
 func main() {
